@@ -127,7 +127,7 @@ A calm, instrument-like **top-down 2D floor-plan editor** in the browser.
 | Capability | Status | Notes |
 |---|---|---|
 | PNG (standard + hi-res), SVG, PDF | **Works** | Live preview, colours, furniture filters, north, scale, legend, signature |
-| Client-side tier gating of formats | **Half-built** | Free: PNG; Pro+: PDF/hi-res; Studio/Education: SVG. Not server-enforced |
+| Client-side tier gating of formats | **Half-built** | Free: PNG; Pro and above: PDF/hi-res; Studio/Education: SVG. Not server-enforced |
 | Redrow-style 2.5D extruded plan | **Half-built (branches only)** | SVG/Pixi fake extrusion; no live interactive 2.5D on `main` |
 | First-person walk-through | **Absent** | |
 
