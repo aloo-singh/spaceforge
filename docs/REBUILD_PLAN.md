@@ -80,7 +80,7 @@ Room outlines stayed authoritative; thickness was inferred or duplicated per roo
 
 ## 3. Target geometry (summary)
 
-Centre-line **walls with thickness**, shared **nodes**, **openings on walls** (width + sill + height), **rooms/sectors derived** from enclosed loops, **floors/levels** with elevation. Defaults: **300 mm external**, **150 mm internal** (plus imperial catalogue twins). Mitres at corners; splits at T-joins. Schema allows **any plan angle**; Milestone 1 tools offer right angles + 45°.
+Centre-line **walls with thickness**, shared **nodes**, **openings on walls** (width + sill + height), **rooms/sectors derived** from enclosed loops, **floors/levels** with elevation. Defaults: metric **300 / 150 mm**; imperial US **7 in / 4½ in**. Mitres at corners; splits at T-joins. Schema allows **any plan angle**; Milestone 1 tools offer right angles + 45°.
 
 One solid builder feeds:
 
@@ -103,10 +103,15 @@ Details: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 | 4 | 2.5D | **Included in Free** (can be adjusted later). |
 | 5 | 3D walk-through | **Pro, Studio and Education** only. Use that plain wording (not “Pro+”). |
 | 6 | Prices | **Free**; **Pro £12/mo**; **Studio £29/mo**; **Education £6/mo**. Annual on every paid tier = **12 months for the price of 10** (Pro £120/year, Studio £290/year, Education £60/year). |
-| 7 | Accounts | **Required for paid tiers**; **optional for Free** (anonymous / local-first). See §4.3. |
-| 8 | Cutover | Preview first, then **replace the live site in place** (see executive summary). |
+| 7 | Accounts | **Required for paid tiers** (account **before** Stripe Checkout session). **Optional for Free**, with a Rory-style nudge to create an account so projects follow the person (§4.3). |
+| 8 | Cutover | Preview first, then **replace the live site in place**. Classic v0.81 afterwards lives in **git history only** — no separate classic URL. |
 | 9 | Education | **Verification later** — do not block Pro/Studio on it. |
 | 10 | Fonts | **Keep JetBrains Mono** (chosen deliberately). Inter may be revisited later. |
+| 11 | Imperial defaults | Follow **US residential practice** (not neat 12″/6″). See [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md) §3 — exterior **7 in**, interior **4½ in**. |
+| 12 | Security before beta | **Supabase RLS (and storage policies) on every table and bucket** before any real users / private beta. |
+| 13 | Go-to-market | First audience: **UK new-build buyers**. Milestone 1 → unpaid private beta of **5–10** people (neighbours in new builds + work colleagues). No target dates; pace follows usage and Grok Build allowance — keep milestones lean and cheap. |
+| 14 | Pricing vs Planner 5D | **Open item** — revisit later against Planner 5D (~$59.99/year). **Do not change** the locked £12 / £29 / £6 figures until that review. |
+| 15 | Full ChatGPT backlog | `space_forge_backlog.md` (~2,116 lines) and `space_forge_tier_feature_canvas.md` are **not** in-repo yet (only summarised in the handover). **Merge them into the plan when Alasdair supplies the files.** |
 
 ---
 
@@ -166,6 +171,39 @@ Two supported patterns (either is fine; pick one in implementation):
 
 Both preserve “keep my projects when I pay”. Paid routes refuse entitlement upgrades unless `auth_user_id` (or equivalent) is present. Free remains optional-account and local-first.
 
+**Checkout rule (locked):** create / require the real account **before** opening the Stripe Checkout session.
+
+### Free-account nudge (Rory-style)
+
+Anonymous Free is allowed. The product should **invite** an account as a benefit, not a wall:
+
+- After a first success (e.g. first room committed, or first save that mattered), a calm, dismissible prompt — not a modal trap.
+- Copy angle: *“Keep this house with you”* / *“Open the same project on your laptop tomorrow”* — expectation of continuity, not fear of loss.
+- Never block drawing, export of Free PNG, or 2.5D behind signup.
+- Offer the nudge again gently after meaningful sessions; respect dismissal for the session/day.
+- When they accept, link/merge the anonymous token into the new account so nothing vanishes (same path used later for paid checkout).
+
+---
+
+## 4.4 Security: RLS before any real users
+
+Business Launch found **no RLS** in the committed SQL; floor plans reveal people’s homes. **Must-have before private beta:**
+
+- Enable and test **Row Level Security** on every Supabase table (`app_users`, `projects`, analytics, feedback, billing, overrides, …).
+- Policies for every **storage bucket** (if any thumbnails/assets move off inline data URLs).
+- Stop relying on service-role-only filtering as the long-term tenancy model for user data.
+- Add this as an explicit gate in Milestone 0 / early Milestone 2 — **before** inviting the 5–10 beta users.
+
+---
+
+## 4.5 Go-to-market and backlog supply
+
+- **First audience:** UK new-build buyers (metric-first UX remains correct for beta).
+- **Private beta:** 5–10 unpaid users after Milestone 1 is tryable; neighbours in new builds and work colleagues.
+- **No calendar deadlines** in this plan — keep work lean and cheap relative to Grok Build allowance and real usage feedback.
+- **Planner 5D pricing comparison** (~$59.99/year) is an **open commercial question**; leave list prices unchanged until revisited.
+- When Alasdair provides `space_forge_backlog.md` and `space_forge_tier_feature_canvas.md`, fold the full register into these docs (today only the handover’s “Remaining feature register” and Appendix A summaries are available).
+
 ---
 
 ## B. Admin / dev tier switcher
@@ -208,13 +246,13 @@ Kernel (any-angle-capable) → draw (ortho + 45°) → thickness correct → ope
 ### Milestone 0 — Foundations
 
 - Geometry kernel + tests (litmus fixture).
-- Dual metric/imperial defaults table wired as data, not scattered magic numbers.
-- Classic freeze note in product copy when needed.
-- Preview deployment for the rebuild.
+- Dual metric/imperial defaults table wired as data (UK metric + US imperial), not scattered magic numbers.
+- Classic freeze note; preview-only deploys for rebuild work.
+- Draft RLS policies in repo SQL (must be applied before beta — see Milestone 2 gate).
 
-### Milestone 1 — Playable MVP (end-to-end)
+### Milestone 1 — Playable MVP (end-to-end) → then private beta
 
-**Goal:** draw a small home with real walls, see 2.5D, and (on a paid/test tier) walk through it.
+**Goal:** draw a small home with real walls, see 2.5D, and (on a paid/test tier) walk through it. Keep the slice lean.
 
 Must include:
 
@@ -225,19 +263,23 @@ Must include:
 5. Pixi 2D on derived solids.
 6. **2.5D** from the same solids (available on Free).
 7. **WASD walk-through** gated to Pro, Studio and Education (test via admin tier override).
-8. Local project save/reload; optional anonymous Free cloud later in M1/M2.
+8. Local project save/reload; calm Free **account nudge**.
 9. Brand chrome; JetBrains Mono for measurements; one feedback affordance.
 
-Explicitly **out** of M1: Stripe checkout, sharing, gallery, CAD, full furniture, rich stair geometry, full sector height editing, Education verification, i18n.
+**First checkpoint (this delivery track):** drawing thick walls with clean junctions in 2D on a preview deploy — before 2.5D/walk-through.
 
-**Exit test:** litmus fixture in GEOMETRY_MODEL §13 plus “father can draw a house without a manual”.
+Explicitly **out** of M1: Stripe checkout, sharing, gallery, CAD, full furniture, rich stair geometry, full sector height editing, Education verification, i18n, production cutover.
 
-### Milestone 2 — Editor parity (trust)
+**Exit test:** litmus fixture in GEOMETRY_MODEL §13 plus “father can draw a house without a manual”.  
+**After M1 tryable:** invite **5–10** unpaid private beta users (UK new-build neighbours + colleagues).
+
+### Milestone 2 — Trust, sync, **RLS gate**
 
 - Best v0.81 interactions carried across.
 - Multi-floor elevations; stairs that do **not** clone rooms (straight flights first).
 - PNG/SVG/PDF parity from new solids.
-- Supabase schema + RLS; anonymous Free sync; account link path ready for checkout.
+- Supabase schema + **RLS on every table and storage bucket** + anonymous Free sync + account link path ready for checkout.
+- **Do not open private beta until RLS is verified.**
 
 ### Milestone 3 — Delight and revenue
 
@@ -320,15 +362,11 @@ Explicitly **out** of M1: Stripe checkout, sharing, gallery, CAD, full furniture
 
 ---
 
-## 8. Decisions still useful from Alasdair (few)
+## 8. Open items (few)
 
-Most commercial and geometry choices are locked. Only these remain open:
-
-1. **Imperial thickness pair:** is **12 in external / 6 in internal** (≈305 / 152 mm) the right twin for 300 / 150 mm, or do you want exact 300 / 150 mm even in imperial projects?  
-2. **Paid account moment:** create the real account **at the start of checkout**, or allow browsing `/upgrade` while anonymous and require account only as the last Checkout step? (Recommendation: account before Stripe Checkout session creation.)  
-3. **Classic hosting:** keep v0.81 reachable at a read-only URL after cutover (e.g. `classic.spaceforge.app`), or leave it only in git history? (Recommendation: git history is enough given no other users; optional short-lived preview if you still want to click around.)
-
-If you accept the recommendations in parentheses, no further reply is required on these three.
+1. **Pricing vs Planner 5D** (~$59.99/year) — revisit later; keep £12 / £29 / £6 until then.  
+2. **Full backlog merge** — when Alasdair supplies `space_forge_backlog.md` and `space_forge_tier_feature_canvas.md`.  
+3. **9 ft ceiling as imperial default vs alternate** — table uses 8 ft default with 9 ft in the catalogue; confirm if new-build US skew should flip the default later.
 
 ---
 

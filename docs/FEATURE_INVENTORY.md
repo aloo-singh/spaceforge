@@ -196,8 +196,12 @@ Full post-mortem: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 | Walk-through | Absent | **Pro, Studio, Education** |
 | Prices | Not in code | £12 / £29 / £6; annual = 12 for 10 |
 | Accounts | Anonymous only (admin excepted) | Paid **requires** account; Free optional |
-| Cutover | n/a | Preview, then **replace live in place** |
+| Cutover | n/a | Preview, then **replace live in place**; classic in **git only** |
 | Fonts | Inter + JetBrains Mono measurements | **Keep JetBrains Mono**; Inter revisitable |
+| Imperial wall defaults | Not on `main` | US practice: exterior **7 in**, interior **4½ in** (not 12″/6″) |
+| RLS | Absent from repo SQL | **Required before private beta** |
+| Free account | Anonymous only | Optional Free + Rory-style **“keep this house with you”** nudge |
+| GTM | n/a | UK new-build buyers; private beta 5–10 after M1 |
 
 ---
 

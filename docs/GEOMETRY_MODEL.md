@@ -100,34 +100,52 @@ Why it still stalled:
 - **Defaults:** every product default has a **metric value and an imperial value**. Choosing a region picks which catalogue is used when creating new objects; stored numbers remain mm.
 - **Internationalisation (locale, language, number formats):** planned as a **future enhancement**. Do not build i18n frameworks in Milestone 1; keep copy in British English and avoid hard-coding assumptions that block locale later.
 
-### Defaults table (proposed)
+### Defaults table (locked direction)
 
-Values chosen from v1 code, the paused height experiment, and common UK/US practice. Imperial column is the **authoring default** when the project region is imperial (converted and stored as mm).
+Metric column follows UK / prior [s]paceforge decisions. **Imperial follows US residential construction** (the main imperial market), not a neat 12″ / 6″ pair — those round numbers do not match finished US wall build-ups.
 
-| Default | Metric | Imperial (display intent) | Stored when imperial chosen |
+| Default | Metric | Imperial (US practice) | Stored mm when imperial |
 |---|---:|---|---:|
-| External wall thickness | 300 mm | 12 in | 305 mm |
-| Internal wall thickness | 150 mm | 6 in | 152 mm |
-| Storey / ceiling height | 2,400 mm | 8 ft 0 in | 2,438 mm |
-| Door width | 900 mm | 3 ft 0 in | 914 mm |
-| Door height | 2,100 mm | 6 ft 8 in | 2,032 mm |
+| External wall thickness | 300 mm | **7 in** finished | 178 mm |
+| Internal wall thickness | 150 mm | **4½ in** finished | 114 mm |
+| Storey / ceiling height | 2,400 mm | **8 ft 0 in** (alt catalogue: **9 ft 0 in**) | 2,438 mm (2,743 mm alt) |
+| Door width | 900 mm | **3 ft 0 in** | 914 mm |
+| Door height | 2,100 mm | **6 ft 8 in** | 2,032 mm |
 | Door sill | 0 mm | 0 | 0 mm |
-| Window width | 1,200 mm | 4 ft 0 in | 1,219 mm |
-| Window height | 1,200 mm | 4 ft 0 in | 1,219 mm |
-| Window sill | 900 mm | 3 ft 0 in | 914 mm |
+| Window width | 1,200 mm | **3 ft 0 in** | 914 mm |
+| Window height | 1,200 mm | **4 ft 0 in** | 1,219 mm |
+| Window sill | 900 mm | **3 ft 0 in** AFF | 914 mm |
 | Window head (derived) | sill + height | sill + height | — |
-| Stair width | 1,200 mm | 3 ft 0 in | 914 mm |
-| Stair tread going | 300 mm | 11 in | 279 mm |
-| Stair default run depth | 2,700 mm | 9 ft 0 in | 2,743 mm |
-| Opening minimum width | 300 mm | 1 ft 0 in | 305 mm |
-| Minor snap | 100 mm | 1 in | 25 mm |
-| Major snap / grid | 500 mm | 1 ft 0 in | 305 mm |
+| Stair clear width | 1,200 mm | **3 ft 0 in** | 914 mm |
+| Stair tread going | 300 mm | **10 in** | 254 mm |
+| Stair riser | ~200 mm typical UK | **7½ in** (under IRC max 7¾ in) | 191 mm |
+| Stair default run depth | 2,700 mm | **10 ft 0 in** | 3,048 mm |
+| Opening minimum width | 300 mm | **1 ft 0 in** | 305 mm |
+| Minor snap | 100 mm | **1 in** | 25 mm |
+| Major snap / grid | 500 mm | **1 ft 0 in** | 305 mm |
+
+#### Why these imperial wall thicknesses (not 12″ / 6″)
+
+| Wall | Build-up used for the default | Rounded product default |
+|---|---|---|
+| **Exterior** | Common **new US** wood frame: ½″ drywall + **2×6** stud (actual 5½″) + ~⅞″ OSB/sheathing + housewrap + light siding ≈ **7–8″** finished | **7 in (178 mm)** |
+| **Interior** | **2×4** stud (actual 3½″) + ½″ drywall both sides = **4½″** | **4½ in (114 mm)** |
+
+Brick veneer exteriors are much thicker (~11″) — treat as a later wall-type preset, not the default.
+
+#### Sources
+
+- Finished wall thickness tables for 2×6 / 2×4 assemblies: [Plan7Architect wall thickness guide](https://plan7architect.com/wall-thickness-for-interior-walls-exterior-walls-and-load-bearing-walls-ai1/), [PlansPlace 2×6 vs 2×4 exterior chart](https://plansplace.com/blog/2x6-vs-2x4-exterior-wall-thickness), [Plan7Architect floor-plan configuration values](https://plan7architect.com/configuring-a-house-floor-plan-ai2/) (interior 4½″; exterior often quoted 6½″ before siding).
+- Lumber actual sizes: American Softwood Lumber Standard **PS 20** (2×4 → 1½×3½″; 2×6 → 1½×5½″).
+- Stairs: **2021 IRC** R311.7 — clear width ≥ 36″; riser ≤ 7¾″; tread depth ≥ 10″ ([ICC IRC chapter 3](https://codes.iccsafe.org/content/IRC2021P3/chapter-3-building-planning); summary cards such as [Durham ME IRC quick card](https://durhammaine.gov/uploads/2021-irc-quik-card.pdf)).
+- Doors: standard US residential swing door **36″ × 80″** (6′8″).
+- Ceiling height: 8′ remains the mass-market default; 9′ is a common new-build upgrade option in the same catalogue.
 
 Notes:
 
-- Exact inch→mm rounding should live in one conversion helper (v1 already uses `25.4`).
-- Thickness imperial 12 in / 6 in is the homeowner-friendly pair matching the locked 300 / 150 metric intent.
+- Exact inch→mm rounding lives in one conversion helper (v1 already uses `25.4`).
 - Window sill and height are **first-class**; non-default per-window values must be editable.
+- Metric UK walls stay **300 / 150 mm**; imperial US walls are **intentionally different** because the construction systems differ.
 
 ---
 
@@ -197,14 +215,14 @@ Room
   areaClearMm2
 ```
 
-### Locked product defaults (metric column of the table)
+### Locked product defaults
 
-| Role | Metric default |
-|---|---|
-| External wall | **300 mm** |
-| Internal wall | **150 mm** |
-| Storey height | **2,400 mm** |
-| Dimension convention | **Clear internal** |
+| Role | Metric | Imperial (US) |
+|---|---|---|
+| External wall | **300 mm** | **7 in** |
+| Internal wall | **150 mm** | **4½ in** |
+| Storey height | **2,400 mm** | **8 ft** (9 ft alternate) |
+| Dimension convention | **Clear internal** | **Clear internal** |
 
 ---
 
