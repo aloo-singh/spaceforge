@@ -3,7 +3,8 @@
 **Audience:** Alasdair Page (product).  
 **Scope:** Discovery only. Verified against `main` at `bde7600` (v0.81.2, changelog date 15 June 2026), plus the paused geometry branches.  
 **Sources checked:** this repository, `origin/paused/wall-thickness`, `origin/paused/2.5d-export-old`, `origin/feature/2.5d-export`, open PR [#147](https://github.com/aloo-singh/spaceforge/pull/147) (`feature/wall-objects-foundation`), ChatGPT *Rebuild handover* (~8k words), and the companion *Implementation record* (169 releases).  
-**Rebuild decisions:** January 2027 answers are recorded in [REBUILD_PLAN.md](./REBUILD_PLAN.md); this file stays the **as-built** map and notes where rebuild intent differs.
+**Rebuild decisions:** January 2027 answers are recorded in [REBUILD_PLAN.md](./REBUILD_PLAN.md); this file stays the **as-built** map and notes where rebuild intent differs.  
+**Backlog merge:** ChatGPT backlog + tier canvas → [BACKLOG_RECONCILIATION.md](./BACKLOG_RECONCILIATION.md).
 
 This is not a promise of what ships next. It is a map of what the code actually contains.
 

@@ -111,7 +111,7 @@ Details: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 | 12 | Security before beta | **Supabase RLS (and storage policies) on every table and bucket** before any real users / private beta. |
 | 13 | Go-to-market | First audience: **UK new-build buyers**. Milestone 1 → unpaid private beta of **5–10** people (neighbours in new builds + work colleagues). No target dates; pace follows usage and Grok Build allowance — keep milestones lean and cheap. |
 | 14 | Pricing vs Planner 5D | **Open item** — revisit later against Planner 5D (~$59.99/year). **Do not change** the locked £12 / £29 / £6 figures until that review. |
-| 15 | Full ChatGPT backlog | `space_forge_backlog.md` (~2,116 lines) and `space_forge_tier_feature_canvas.md` are **not** in-repo yet (only summarised in the handover). **Merge them into the plan when Alasdair supplies the files.** |
+| 15 | Full ChatGPT backlog | Supplied files reconciled in [BACKLOG_RECONCILIATION.md](./BACKLOG_RECONCILIATION.md) (done / superseded / still wanted, with open counts by priority and tier). |
 
 ---
 
@@ -202,7 +202,7 @@ Business Launch found **no RLS** in the committed SQL; floor plans reveal people
 - **Private beta:** 5–10 unpaid users after Milestone 1 is tryable; neighbours in new builds and work colleagues.
 - **No calendar deadlines** in this plan — keep work lean and cheap relative to Grok Build allowance and real usage feedback.
 - **Planner 5D pricing comparison** (~$59.99/year) is an **open commercial question**; leave list prices unchanged until revisited.
-- When Alasdair provides `space_forge_backlog.md` and `space_forge_tier_feature_canvas.md`, fold the full register into these docs (today only the handover’s “Remaining feature register” and Appendix A summaries are available).
+- Full ChatGPT backlog + tier canvas are folded into [BACKLOG_RECONCILIATION.md](./BACKLOG_RECONCILIATION.md). Use that register for open-item tracking; keep this plan for sequencing and locked decisions.
 
 ---
 
