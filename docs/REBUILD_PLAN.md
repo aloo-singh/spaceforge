@@ -302,20 +302,22 @@ Explicitly **out** of M1: Stripe checkout, sharing, gallery, CAD, full furniture
 ### P0 — Milestone 1
 
 - [ ] Pure wall-graph kernel + tests (any-angle capable)  
+- [ ] **Checkpoint:** draw thick walls with clean junctions in 2D (preview)  
 - [ ] Draw ortho + 45° → walls → rooms/sectors  
 - [ ] Mitre / T-join solids; clear dimensions  
 - [ ] Openings with sill + height cutting solids  
-- [ ] Dual defaults table (metric / imperial)  
+- [ ] Dual defaults table (UK metric / US imperial)  
 - [ ] Pixi 2D + 2.5D (Free)  
 - [ ] R3F walk-through gated to Pro, Studio, Education  
 - [ ] Admin/dev server tier override  
-- [ ] Local persistence  
+- [ ] Local persistence + Free account nudge  
 
-### P1 — shortly after M1
+### P1 — shortly after M1 / before private beta
 
+- [ ] **RLS + storage policies on every table/bucket (beta gate)**  
 - [ ] Export PNG/SVG/PDF parity  
 - [ ] Room types/colours; rename; delete  
-- [ ] Supabase RLS + anonymous Free sync + account link  
+- [ ] Anonymous Free sync + account link  
 - [ ] Multi-floor elevations  
 - [ ] Straight stairs between dissimilar floors  
 
