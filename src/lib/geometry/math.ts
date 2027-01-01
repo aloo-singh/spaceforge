@@ -116,7 +116,7 @@ export function snapPointToGrid(p: PointMm, gridMm: number): PointMm {
   };
 }
 
-/** Constrain a point to orthogonal or 45° from an origin. */
+/** Constrain a point to orthogonal or 45° from an origin (continuous length). */
 export function constrainOrthoOr45(origin: PointMm, target: PointMm): PointMm {
   const d = sub(target, origin);
   if (length(d) < EPSILON_MM) return { ...origin };
@@ -129,4 +129,38 @@ export function constrainOrthoOr45(origin: PointMm, target: PointMm): PointMm {
     x: origin.x + Math.cos(snapped) * len,
     y: origin.y + Math.sin(snapped) * len,
   };
+}
+
+function snapMaybe(value: number, gridMm: number): number {
+  return snapToGrid(value, gridMm);
+}
+
+/**
+ * Eight-way constrain (ortho + 45°) with length snapped to the grid.
+ * Keeps endpoints on-grid when the anchor is on-grid — matching classic editor feel.
+ */
+export function constrainOrthoOr45ToGrid(
+  origin: PointMm,
+  target: PointMm,
+  gridMm: number
+): PointMm {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  if (Math.hypot(dx, dy) < EPSILON_MM) return { ...origin };
+
+  const angle = Math.atan2(dy, dx);
+  const step = Math.PI / 4;
+  const octant = ((Math.round(angle / step) % 8) + 8) % 8;
+
+  const horizontal = { x: origin.x + snapMaybe(dx, gridMm), y: origin.y };
+  const vertical = { x: origin.x, y: origin.y + snapMaybe(dy, gridMm) };
+  const positiveMag = snapMaybe((dx + dy) / 2, gridMm);
+  const negativeMag = snapMaybe((dx - dy) / 2, gridMm);
+  const positive = { x: origin.x + positiveMag, y: origin.y + positiveMag };
+  const negative = { x: origin.x + negativeMag, y: origin.y - negativeMag };
+
+  if (octant === 0 || octant === 4) return horizontal;
+  if (octant === 2 || octant === 6) return vertical;
+  if (octant === 1 || octant === 5) return positive;
+  return negative;
 }

@@ -3,11 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 import {
-  constrainOrthoOr45,
+  canCommitCloseToStart,
+  closeRefusalMessage,
+  constrainOrthoOr45ToGrid,
+  getDraftLoopClosureFromPath,
   getGeometryDefaults,
   pointsEqual,
   roomSolidFromClearPolygon,
   snapPointToGrid,
+  validateClearPolygon,
   type DefaultsRegion,
   type PointMm,
   type RoomSolid,
@@ -54,9 +58,11 @@ export function ThickWallsLab() {
   const [rooms, setRooms] = useState<LabRoom[]>([]);
   const [hover, setHover] = useState<PointMm | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const defaults = getGeometryDefaults(region);
   const thicknessMm = defaults.externalWallThicknessMm;
+  const gridMm = defaults.minorSnapMm;
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +95,7 @@ export function ThickWallsLab() {
         x: app.screen.width * 0.2,
         y: app.screen.height * 0.2,
       };
-      redrawAll(rooms, draft, hover, thicknessMm);
+      redrawAll(rooms, draft, hover);
     })();
 
     return () => {
@@ -106,8 +112,7 @@ export function ThickWallsLab() {
   function redrawAll(
     nextRooms: LabRoom[],
     nextDraft: PointMm[],
-    nextHover: PointMm | null,
-    nextThickness: number
+    nextHover: PointMm | null
   ) {
     const app = appRef.current;
     const roomsLayer = roomsLayerRef.current;
@@ -118,17 +123,28 @@ export function ThickWallsLab() {
     roomsLayer.removeChildren().forEach((child) => child.destroy());
     drawLayer.removeChildren().forEach((child) => child.destroy());
 
-    // Light grid
-    const grid = new Graphics();
+    const minor = defaults.minorSnapMm * PIXELS_PER_MM;
     const major = defaults.majorSnapMm * PIXELS_PER_MM;
+
+    const minorGrid = new Graphics();
+    for (let x = origin.x % minor; x < app.screen.width; x += minor) {
+      minorGrid.moveTo(x, 0).lineTo(x, app.screen.height);
+    }
+    for (let y = origin.y % minor; y < app.screen.height; y += minor) {
+      minorGrid.moveTo(0, y).lineTo(app.screen.width, y);
+    }
+    minorGrid.stroke({ color: 0xe4e9ef, width: 1 });
+    roomsLayer.addChild(minorGrid);
+
+    const majorGrid = new Graphics();
     for (let x = origin.x % major; x < app.screen.width; x += major) {
-      grid.moveTo(x, 0).lineTo(x, app.screen.height);
+      majorGrid.moveTo(x, 0).lineTo(x, app.screen.height);
     }
     for (let y = origin.y % major; y < app.screen.height; y += major) {
-      grid.moveTo(0, y).lineTo(app.screen.width, y);
+      majorGrid.moveTo(0, y).lineTo(app.screen.width, y);
     }
-    grid.stroke({ color: 0xd7dde5, width: 1 });
-    roomsLayer.addChild(grid);
+    majorGrid.stroke({ color: 0xd0d7e0, width: 1 });
+    roomsLayer.addChild(majorGrid);
 
     for (const room of nextRooms) {
       const clear = new Graphics();
@@ -173,13 +189,10 @@ export function ThickWallsLab() {
       }
       drawLayer.addChild(draftG);
     }
-
-    void nextThickness;
   }
 
   useEffect(() => {
-    redrawAll(rooms, draft, hover, thicknessMm);
-    // defaults.majorSnapMm used inside redraw via closure region
+    redrawAll(rooms, draft, hover);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms, draft, hover, thicknessMm, region]);
 
@@ -193,12 +206,10 @@ export function ThickWallsLab() {
       y: clientY - rect.top,
     };
     const world = screenToWorld(local.x, local.y, originRef.current.x, originRef.current.y);
-    let snapped = snapPointToGrid(world, defaults.minorSnapMm);
-    if (draft.length > 0) {
-      snapped = constrainOrthoOr45(draft[draft.length - 1], snapped);
-      snapped = snapPointToGrid(snapped, defaults.minorSnapMm);
+    if (draft.length === 0) {
+      return snapPointToGrid(world, gridMm);
     }
-    return snapped;
+    return constrainOrthoOr45ToGrid(draft[draft.length - 1], world, gridMm);
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -206,26 +217,19 @@ export function ThickWallsLab() {
     setHover(point);
   }
 
-  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
-    const point = resolvePointer(event.clientX, event.clientY);
-    if (!point) return;
-    setError(null);
-
-    if (draft.length >= 3 && pointsEqual(point, draft[0], defaults.minorSnapMm * 0.6)) {
-      commitDraft(draft);
+  function commitLoop(points: PointMm[], closedByCrossing = false) {
+    const validated = validateClearPolygon(points);
+    if (!validated.ok) {
+      setError(validated.message);
       return;
     }
 
-    setDraft((prev) => {
-      if (prev.length > 0 && pointsEqual(prev[prev.length - 1], point)) return prev;
-      return [...prev, point];
-    });
-  }
-
-  function commitDraft(points: PointMm[]) {
     try {
-      const solid = roomSolidFromClearPolygon({ points }, thicknessMm, `room-${rooms.length + 1}-wall`);
+      const solid = roomSolidFromClearPolygon(
+        { points: validated.points },
+        thicknessMm,
+        `room-${rooms.length + 1}-wall`
+      );
       setRooms((prev) => [
         ...prev,
         {
@@ -236,9 +240,49 @@ export function ThickWallsLab() {
       setDraft([]);
       setHover(null);
       setError(null);
+      setNotice(
+        closedByCrossing
+          ? "Closed where the path crossed itself — the stray tail was trimmed."
+          : null
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not close room");
     }
+  }
+
+  function tryCloseToStart(points: PointMm[]) {
+    if (canCommitCloseToStart(points)) {
+      commitLoop(points);
+      return;
+    }
+    setError(closeRefusalMessage(points));
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    const point = resolvePointer(event.clientX, event.clientY);
+    if (!point) return;
+    setError(null);
+    setNotice(null);
+
+    if (draft.length >= 3 && pointsEqual(point, draft[0], gridMm * 0.6)) {
+      tryCloseToStart(draft);
+      return;
+    }
+
+    if (draft.length >= 3) {
+      const nextPath = [...draft, point];
+      const closure = getDraftLoopClosureFromPath(nextPath);
+      if (closure) {
+        commitLoop(closure.committedLoop, closure.discardedPrefix.length > 0);
+        return;
+      }
+    }
+
+    setDraft((prev) => {
+      if (prev.length > 0 && pointsEqual(prev[prev.length - 1], point)) return prev;
+      return [...prev, point];
+    });
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -246,9 +290,10 @@ export function ThickWallsLab() {
       setDraft([]);
       setHover(null);
       setError(null);
+      setNotice(null);
     }
     if (event.key === "Enter" && draft.length >= 3) {
-      commitDraft(draft);
+      tryCloseToStart(draft);
     }
     if (event.key === "Backspace" && draft.length > 0) {
       event.preventDefault();
@@ -288,6 +333,7 @@ export function ThickWallsLab() {
               setDraft([]);
               setRooms([]);
               setError(null);
+              setNotice(null);
             }}
           >
             Clear
@@ -297,10 +343,11 @@ export function ThickWallsLab() {
 
       <div className="grid gap-3 px-4 py-3 text-sm text-muted-foreground md:grid-cols-[1.2fr_0.8fr]">
         <p>
-          Click to place corners. Edges snap to right angles or 45°. Click near the start point or press{" "}
-          <kbd className="rounded border px-1">Enter</kbd> to close. Drawn sizes are{" "}
-          <strong className="font-medium text-foreground">clear internal</strong> dimensions; walls extrude
-          outward at{" "}
+          Click to place corners. Edges snap to the grid and to right angles or 45°. Click near the
+          start point or press <kbd className="rounded border px-1">Enter</kbd> to close — only when
+          the closing side is valid. Crossing an earlier edge closes there and trims the stray tail.
+          Drawn sizes are <strong className="font-medium text-foreground">clear internal</strong>{" "}
+          dimensions; walls extrude outward at{" "}
           <strong className="font-medium text-foreground">
             {region === "metric" ? `${thicknessMm} mm` : `7 in (${thicknessMm} mm)`} external
           </strong>
@@ -308,14 +355,19 @@ export function ThickWallsLab() {
         </p>
         <p>
           <kbd className="rounded border px-1">Esc</kbd> cancels the draft.{" "}
-          <kbd className="rounded border px-1">Backspace</kbd> removes the last point. This page does not
-          change the live editor.
+          <kbd className="rounded border px-1">Backspace</kbd> removes the last point. This page does
+          not change the live editor.
         </p>
       </div>
 
       {error ? (
-        <div className="mx-4 mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="mx-4 mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {error}
+        </div>
+      ) : null}
+      {notice && !error ? (
+        <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          {notice}
         </div>
       ) : null}
 
