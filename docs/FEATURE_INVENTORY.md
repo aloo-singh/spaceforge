@@ -2,7 +2,8 @@
 
 **Audience:** Alasdair Page (product).  
 **Scope:** Discovery only. Verified against `main` at `bde7600` (v0.81.2, changelog date 15 June 2026), plus the paused geometry branches.  
-**Sources checked:** this repository, `origin/paused/wall-thickness`, `origin/paused/2.5d-export-old`, `origin/feature/2.5d-export`, ChatGPT *Rebuild handover* (~8k words), and the companion *Implementation record* (169 releases).
+**Sources checked:** this repository, `origin/paused/wall-thickness`, `origin/paused/2.5d-export-old`, `origin/feature/2.5d-export`, open PR [#147](https://github.com/aloo-singh/spaceforge/pull/147) (`feature/wall-objects-foundation`), ChatGPT *Rebuild handover* (~8k words), and the companion *Implementation record* (169 releases).  
+**Rebuild decisions:** January 2027 answers are recorded in [REBUILD_PLAN.md](./REBUILD_PLAN.md); this file stays the **as-built** map and notes where rebuild intent differs.
 
 This is not a promise of what ships next. It is a map of what the code actually contains.
 
@@ -32,9 +33,12 @@ Briefs are treated as **claims**. Where a claim disagrees with the code, the cod
 | First-person 3D walk-through | **Absent.** No `three.js` / React Three Fiber. Tier flag `has3DWalkthrough` exists but nothing reads it for a walker. |
 | Paid billing (Stripe etc.) | **Absent.** Tier config and a `/upgrade` upsell exist; `/upgrade` has no route; no checkout. |
 | Free users have no cloud sync (`hasCloudSync: false`) | **Flag vs behaviour conflict.** When Supabase env is configured, anonymous projects still sync via API. |
-| Free gets 2.5D (`has2_5DVisualisation: true`) | **Flag without product.** No 2.5D renderer on `main`. |
+| Free gets 2.5D (`has2_5DVisualisation: true`) | **Flag without product on `main`.** Rebuild decision: 2.5D **is** included in Free once rebuilt (adjustable later). |
+| Walk-through for “Pro+” | No walker on `main`. Rebuild decision: gate with plain wording — **Pro, Studio and Education**. |
+| Annual = vague “~10 months” | Rebuild decision locked: **12 months for the price of 10** on every paid tier. |
 | Earlier Grok chat said “Mural” was not discussed by name | ChatGPT handover **does** treat Mural as the mouse/trackpad feel reference. Treat that as a recovered product intent, not as repo evidence. |
 | Track B orthogonal geometry “complete” (earlier chat docs) | Orthogonal + 45° drawing **is** on `main`. The named Track B plan file is not. Treat “Track B” as chat vocabulary, not a repo artefact. |
+| PR #147 wall objects as the path forward | Open PR adds **per-room** walls. Rebuild rejects that ownership model; recommend **closing #147** after the plan merges (ideas only). |
 
 ---
 
@@ -65,7 +69,7 @@ A calm, instrument-like **top-down 2D floor-plan editor** in the browser.
 | Live wall dimensions, area under name | **Works** | Metric/imperial region switch exists |
 | Predictive guides, snap toggles, rulers | **Works** | |
 | Canvas rotation | **Half-built** | Code present; feature flag off on `main` |
-| Arbitrary angles / curves / holes | **Absent** (deferred) | Explicitly out of earlier Track B scope |
+| Arbitrary angles / curves / holes | **Absent** on `main` | Rebuild: schema must allow any angle later; M1 tools stay ortho + 45° |
 
 ### Walls as physical objects
 
@@ -81,11 +85,24 @@ A calm, instrument-like **top-down 2D floor-plan editor** in the browser.
 
 | Capability | Status | Notes |
 |---|---|---|
-| Doors and windows on host wall | **Works** | Offset from segment start; swing/hinge for doors |
+| Doors and windows on host wall | **Works** | Offset from segment start; swing/hinge for doors; region-aware default **widths** only |
+| Opening sill / height / head | **Absent** on `main` | Rebuild requires sill + height (see geometry model) |
 | Opening cut-throughs in thickness / 2.5D | **Absent** | Branch extrusions did not cut openings |
-| Stairs + linked pair across floors | **Half-built** | Works for cloned matching rooms; blank/existing destination floors still unfinished |
+| Stairs + linked pair across floors | **Half-built** | Flat asset 1,200×2,700 mm, 300 mm treads; works for cloned matching rooms; destination layouts unfinished |
+| Stair shapes (L / U / winder), open-tread, undercroft | **Absent** | Rebuild models them; ship after M1 is fine |
 | Furniture set (bed, sofa, kitchen, bath, etc.) | **Works** | Catalogue UX still basic |
 | Searchable object browser / marketplace | **Absent** | Planned in briefs |
+
+### Units and regionalisation
+
+| Capability | Status | Notes |
+|---|---|---|
+| Project region metric / imperial | **Works** | First-run + settings |
+| Dimension / area label formatting | **Works** | m and ft·in; m² and sq ft |
+| Door/window width defaults by region | **Works** | 900/1200 mm vs 36″/48″ |
+| Dual defaults for thickness, ceiling, sill, stairs, snap | **Absent / incomplete** | Height dual defaults only on paused 2.5D branch (2400 / 2438 mm) |
+| Imperial snap grid and typed ft·in input | **Half-built / incomplete** | Grid remains metric mm on `main` |
+| Locale / language i18n | **Absent** | Rebuild: plan for later; do not build now |
 
 ### Floors
 
@@ -122,7 +139,8 @@ A calm, instrument-like **top-down 2D floor-plan editor** in the browser.
 | Feedback prompt (expectation-anchored) | **Works** | Rory-style loop; keycaps in flow |
 | Early Explorer private badge | **Half-built** | Local flag; 1,000-cap not enforced |
 | Admin login, inbox, analytics dashboard | **Works** | Some admin surfaces weaker on auth (e.g. changelog outside protected group; mark-read actions unchecked in audit) |
-| Monetisation tiers config | **Half-built** | Config + upsell copy; no payments |
+| Monetisation tiers config | **Half-built** | Config + upsell copy; no payments; prices not in code |
+| Dev tier switcher | **Half-built** | `NEXT_PUBLIC_DEV_SUBSCRIPTION_MODE` + client tabs; rebuild needs **admin/server override** |
 | Sharing / gallery / collaboration | **Absent** | Flags only |
 
 ---
@@ -156,13 +174,30 @@ Persistence:
 
 ## Branch ledger (geometry)
 
-| Branch | Tip | Verdict |
+| Branch / PR | Tip | Verdict |
 |---|---|---|
 | `paused/2.5d-export-old` | `78de982` | Room height + extruded SVG/PDF; fixed 200 mm display thickness; paused |
 | `paused/wall-thickness` | `745daeb` | Derived 300/150 mm bands from room polygons; paused “from first principles” |
-| `feature/2.5d-export` | `b004ac0` | v0.82.0 wall objects nested per room + oblique 2.5D export; walls go stale on move/resize |
+| `feature/wall-objects-foundation` / **PR #147** | `56d6377` | Per-room `Wall` objects + inspector; **open**; do not merge as rebuild foundation — **close after plan merges** |
+| `feature/2.5d-export` | `b004ac0` | Continues #147; oblique 2.5D export; walls go stale on move/resize |
 
 Full post-mortem: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
+
+---
+
+## Rebuild intent vs as-built (January 2027)
+
+| Topic | As-built on `main` | Rebuild decision |
+|---|---|---|
+| Dimension meaning | Clear-ish room polygons; no thickness | **Clear internal** default |
+| Classic projects | Live editable documents | **Freeze read-only**; no migration |
+| Angles | Ortho + 45° tools | M1 same; kernel must allow **any angle** later |
+| 2.5D | Absent (flag lies) | **Free** includes 2.5D |
+| Walk-through | Absent | **Pro, Studio, Education** |
+| Prices | Not in code | £12 / £29 / £6; annual = 12 for 10 |
+| Accounts | Anonymous only (admin excepted) | Paid **requires** account; Free optional |
+| Cutover | n/a | Preview, then **replace live in place** |
+| Fonts | Inter + JetBrains Mono measurements | **Keep JetBrains Mono**; Inter revisitable |
 
 ---
 
@@ -173,19 +208,21 @@ Full post-mortem: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 Keep / reuse as product DNA:
 
 - Interaction contract: click-to-draw, forgiving closure, label-drag move, space-pan, wheel zoom on pointer, interruptible camera, low clutter, contextual measurements.
-- Brand: `[s]paceforge` wordmark, blueprint blue sparingly (`#3b82f6`), JetBrains Mono for measurements, calm light/dark canvas theme.
+- Brand: `[s]paceforge` wordmark, blueprint blue sparingly (`#3b82f6`), **JetBrains Mono** for measurements, calm light/dark canvas theme.
 - UI primitives: shadcn + Vaul responsive dialog/drawer pair, inspector breadcrumb, Sonner toasts, Keycap affordances.
 - Projects UX, feedback expectation loop, Early Explorer wording (“You found this early”), admin analytics intent.
 - Export framing ideas (live preview, designed-by signature, colour modes).
-- Tier *philosophy*: Free finishes a home; paid presents and scales.
+- Tier *philosophy*: Free finishes a home (including 2.5D); paid presents, scales and walks through.
+- Calm tier-switcher UX — but rebuilt as an **admin/server override**, not a public env client flag.
 
 Do **not** carry forward as-is:
 
 - Room polygons as the only source of truth for physical walls.
-- Per-room duplicated wall records that can disagree with `points`.
+- Per-room duplicated wall records that can disagree with `points` (including PR #147 as architecture).
 - Render-time thickness inference and junction patch piles.
 - Untested service-role-only security as the long-term tenancy model.
 - The ~10k-line canvas/store monolith without a pure geometry kernel.
+- Client-only subscription mode as the real entitlement system.
 
 ---
 
@@ -196,6 +233,6 @@ Features that shipped and still match the philosophy:
 - Expectation-anchored feedback (“Was that easier than you expected?”) rather than a generic NPS nag.
 - Private pride badge copy (“You found this early”) instead of loud “early adopter” gamification.
 - Benefit-led upsell strings in `features.ts`.
-- Frictionless anonymous save so people finish a sketch before they are asked to become a “user”.
+- Frictionless anonymous save so people finish a sketch before they are asked to become a “user” (paid still requires an account at checkout).
 
 Keep this lens when gating rebuild milestones: **behavioural value first**, then capability lists.

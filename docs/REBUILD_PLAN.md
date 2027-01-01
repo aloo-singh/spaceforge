@@ -4,7 +4,8 @@
 **Owner:** Alasdair Page  
 **Document type:** Discovery and planning only (no production or `main` changes in this work)  
 **Companion docs:** [FEATURE_INVENTORY.md](./FEATURE_INVENTORY.md) · [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md)  
-**Verified against:** `main` @ v0.81.2 (`bde7600`), geometry branches, ChatGPT rebuild handover, 169-release implementation record.
+**Verified against:** `main` @ v0.81.2 (`bde7600`), geometry branches, ChatGPT rebuild handover, 169-release implementation record.  
+**Decisions updated:** January 2027 (Alasdair answers + new requirements A–E).
 
 ---
 
@@ -12,9 +13,11 @@
 
 The current app is a strong **2D sketching instrument** with real projects, exports, feedback and admin analytics. It cannot honestly do **thick walls**, **Redrow-style 2.5D**, or a **3D walk-through**, because rooms are flat polygons and walls are not shared physical objects. Two thickness/2.5D attempts stalled for that reason.
 
-**Recommendation:** rebuild the **geometry and view pipeline** from first principles on the **same product foundation** (Next.js App Router, TypeScript, Zustand, PixiJS for 2D, Supabase for persistence/auth later, Vercel). Add **three.js via React Three Fiber** for 3D. Keep the brand, interaction feel and Rory Sutherland behavioural product habits. Do **not** try to evolve `Room.points` into CAD by another branch of patches.
+**Recommendation:** rebuild the **geometry and view pipeline** from first principles on the **same product foundation** (Next.js App Router, TypeScript, Zustand, PixiJS for 2D, Supabase, Vercel). Add **three.js via React Three Fiber** for 3D. Keep the brand, interaction feel and Rory Sutherland behavioural product habits. Do **not** try to evolve `Room.points` into CAD by another branch of patches.
 
-Milestone 1 should be a **playable vertical slice**: draw → real thick walls → 2.5D view → walk inside — even if furniture, billing and sharing are still thin.
+**Milestone 1** is a playable vertical slice: draw (right angles + 45°) → real thick walls → **2.5D on Free** → **WASD walk-through on Pro, Studio and Education**.
+
+**Cutover (plain):** With no real users beyond Alasdair, build and test on a preview deployment, then replace the live site in place when Milestone 1 feels right.
 
 ---
 
@@ -28,7 +31,7 @@ Designing a home should feel as easy as a **1990s game level editor** (DCK), as 
 - Earn **trust** with a fast first success (blank → recognisable home quickly), then add **delight**.
 - Private pride beats public swagger: “You found this early”, not “You’re an early adopter”.
 - Expectation-anchored feedback (“Was that easier than you expected?”) over generic ratings.
-- Free users must be able to **finish a credible home**; paid tiers buy presentation, scale and presence (2.5D polish, walk-through depth, exports, brand).
+- Free users must be able to **finish a credible home** (including **2.5D**); paid tiers buy scale, presentation depth and the **3D walk-through**.
 - Upsells explain a benefit; they do not shame a limit.
 - Avoid loud gamification, dark patterns and CAD intimidation.
 
@@ -42,18 +45,20 @@ If a milestone ships capability without that feeling, it is not done.
 
 - Orthogonal (+ 45°) room drawing, editing, openings, furniture, multi-floor chrome, undo, projects, PNG/SVG/PDF export, anonymous save, feedback loop, admin analytics.
 - PixiJS canvas performance and the interaction contract are the crown jewels.
+- Metric/imperial **labelling** and some region-aware opening widths exist; snap/typed imperial input is incomplete (see [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md) §3).
 
 ### 2.2 What is half-built or misleading
 
 - Tier flags for 2.5D / 3D / cloud sync without matching product behaviour.
+- Client-only `NEXT_PUBLIC_DEV_SUBSCRIPTION_MODE` tier switcher (easy to abuse if ever left on).
 - Stairs that clone room shapes onto the next floor.
-- Wall thickness and 2.5D only on paused/feature branches.
+- Wall thickness and 2.5D only on paused/feature branches; open PR [#147](https://github.com/aloo-singh/spaceforge/pull/147) still proposes per-room wall objects.
 - Monetisation config without billing.
 - Supabase used, but local-first + service role + no RLS in repo SQL.
 
 ### 2.3 What broke the thickness attempts
 
-Room outlines stayed authoritative; thickness was inferred or duplicated per room; junctions became special cases; walls went stale; openings did not cut solids. Full post-mortem in [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
+Room outlines stayed authoritative; thickness was inferred or duplicated per room; junctions became special cases; walls went stale; openings did not cut solids. Full post-mortem: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 
 ### 2.4 Stack judgment
 
@@ -63,82 +68,134 @@ Room outlines stayed authoritative; thickness was inferred or duplicated per roo
 | Zustand | **Keep** | Good for editor actions; split document kernel from UI store. |
 | PixiJS 8 for 2D | **Keep** | Right tool for grid, handles, overlays, crisp plan editing. |
 | Tailwind + shadcn/Vaul | **Keep** | Matches calm UI; preserve responsive dialog→drawer. |
-| Supabase Postgres | **Keep, harden** | Fine as managed Postgres. Add proper Auth for accounts, RLS (or equivalent tenancy), migrations-as-code. Prefer official client later; raw fetch is not a reason to leave. |
-| IndexedDB local-first | **Keep for MVP** | Cheap, resilient, on-brand for “just start drawing”. |
-| three.js + React Three Fiber | **Add for 3D** | Best fit for browser walk-through (WASD + pointer lock), shared community, collision, glTF later. Plain three.js without R3F is possible; R3F speeds React integration. **PlayCanvas / Babylon** are optional alternatives — not required. |
+| Supabase Postgres + Auth | **Keep, harden** | Fine as managed Postgres. Add Auth for paid accounts, RLS (or equivalent tenancy), migrations-as-code. Prefer official client later; raw fetch is not a reason to leave. |
+| IndexedDB local-first | **Keep for Free / MVP** | Cheap, resilient, on-brand for “just start drawing”. |
+| three.js + React Three Fiber | **Add for 3D** | Best fit for browser walk-through (WASD + pointer lock). |
 | Evolve room polygons into thickness | **Reject** | Third attempt would stall the same way. |
-| Big-bang rewrite of all chrome | **Reject** | Rebuild the kernel and views; reuse brand and interaction DNA. |
+| Merge PR #147 as the geometry foundation | **Reject** | Per-room walls recreate dual sources of truth. Close after this plan merges (§E). |
 
-**Cheap to run:** stay on Vercel + Supabase free/pro tiers; do export and 3D **client-side**; avoid always-on game servers; use Stripe only when charging; keep analytics events lean.
+**Cheap to run:** stay on Vercel + Supabase; do export and 3D **client-side**; avoid always-on game servers; use Stripe only when charging; keep analytics lean.
 
 ---
 
 ## 3. Target geometry (summary)
 
-Centre-line **walls with thickness**, shared **nodes**, **openings on walls**, **rooms derived** from enclosed loops, **floors/levels** with elevation. Defaults: **300 mm external**, **150 mm internal**. Mitres at corners; splits at T-joins.
+Centre-line **walls with thickness**, shared **nodes**, **openings on walls** (width + sill + height), **rooms/sectors derived** from enclosed loops, **floors/levels** with elevation. Defaults: **300 mm external**, **150 mm internal** (plus imperial catalogue twins). Mitres at corners; splits at T-joins. Schema allows **any plan angle**; Milestone 1 tools offer right angles + 45°.
 
 One solid builder feeds:
 
 1. 2D editor  
 2. PNG / SVG / PDF  
-3. Redrow-style 2.5D extruded plan  
-4. First-person 3D walk-through  
+3. Redrow-style 2.5D extruded plan (**Free**, adjustable later)  
+4. First-person 3D walk-through (**Pro, Studio, Education**)
 
-Details, stalled-branch lessons and the litmus-test fixture: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
+Details: [GEOMETRY_MODEL.md](./GEOMETRY_MODEL.md).
 
 ---
 
-## 4. Monetisation
+## 4. Locked product decisions (January 2027)
 
-### 4.1 Confirm the draft tiers
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Dimensions | Measure the **clear internal** size of a room by default. |
+| 2 | Legacy projects | **Freeze classic** (v0.81) as read-only; **no migration**. No real users besides Alasdair, so migration risk is minimal. |
+| 3 | Angles | Milestone 1: **right angles + 45°**. Later: DCK-style node editing at **any angle** — the geometry model must not box that in. |
+| 4 | 2.5D | **Included in Free** (can be adjusted later). |
+| 5 | 3D walk-through | **Pro, Studio and Education** only. Use that plain wording (not “Pro+”). |
+| 6 | Prices | **Free**; **Pro £12/mo**; **Studio £29/mo**; **Education £6/mo**. Annual on every paid tier = **12 months for the price of 10** (Pro £120/year, Studio £290/year, Education £60/year). |
+| 7 | Accounts | **Required for paid tiers**; **optional for Free** (anonymous / local-first). See §4.3. |
+| 8 | Cutover | Preview first, then **replace the live site in place** (see executive summary). |
+| 9 | Education | **Verification later** — do not block Pro/Studio on it. |
+| 10 | Fonts | **Keep JetBrains Mono** (chosen deliberately). Inter may be revisited later. |
 
-Prices below match the ChatGPT handover draft (April 2026 intent). **They are not in `package.json` or Stripe** — only feature flags live in code. Refine before launch; the structure is sound.
+---
 
-| Tier | Monthly (draft) | Annual idea | Projects | Floors | Role |
-|---|---|---|---|---|---|
-| **Free** | £0 | — | 2 | 1 | Build and explore; finish a usable home; standard PNG; public share later |
-| **Pro** | **£12** | ~£120 (10 months) | Unlimited | 3 | Refine and present; hi-res PNG, PDF, multi-floor, private links, **walk-through**, interactive/ nicer 2.5D |
-| **Studio** | **£29** | ~£290 | Unlimited | 6 | Agency scale; SVG, white-label, batch, CAD later, client profiles |
-| **Education** | **£6** | ~£60 | Unlimited | 6 | Non-commercial creative access near Studio formats; **no** agency white-label |
+## 4.1 Confirmed tiers and gating
 
-**Refinements recommended:**
+| Tier | Monthly | Annual (12 for 10) | Projects | Floors | 2.5D | 3D walk-through | Role |
+|---|---:|---:|---:|---:|---|---|---|
+| **Free** | £0 | — | 2 | 1 | Yes | No | Build and explore; finish a usable home; standard PNG; public share later |
+| **Pro** | £12 | £120 | Unlimited | 3 | Yes | Yes | Refine and present; hi-res PNG, PDF, multi-floor, private links, walk-through |
+| **Studio** | £29 | £290 | Unlimited | 6 | Yes | Yes | Agency scale; SVG, white-label, batch, CAD later, client profiles |
+| **Education** | £6 | £60 | Unlimited | 6 | Yes | Yes | Non-commercial creative access near Studio formats; **no** agency white-label |
 
-1. **2.5D static preview on Free** (trust + delight) — limited camera, watermark or “[s]paceforge” signature retained. Aligns with current flag intent and Rory “finish a home”.
-2. **Walk-through on Pro+** (the “play your house” moment). Optional one-shot Free demo was discussed historically; prefer a short Free peek only if it does not cheapen Pro.
-3. **SVG + CAD on Studio/Education**, not Pro — keeps Pro simple for homeowners.
-4. **Server-enforce** project/floor/export entitlements; client flags are UX only today.
-5. **Education** needs a verification story (.ac.uk / teacher code) before public sale — otherwise it becomes a discount leak.
-6. Keep essential furniture categories free; gate *variants / packs / white-label*.
+Also:
 
-### 4.2 Billing and entitlements (Supabase + Stripe)
+- **SVG + CAD** on Studio and Education, not Pro.
+- **Server-enforce** project/floor/export/walk-through entitlements.
+- Essential furniture categories stay free; gate variants / packs / white-label.
+- Education verification is a later gate, not a launch blocker for the tier definition.
 
-Proposed cheap path:
+---
+
+## 4.2 Billing and entitlements (Supabase + Stripe)
 
 ```text
 Stripe Checkout / Customer Portal
         ↓ webhooks
-Supabase tables: customers, subscriptions, entitlements
+Supabase: customers, subscriptions, entitlements
         ↓
-Next.js API reads entitlement for app_user (or auth user)
+Next.js API resolves effective tier for the user
         ↓
-Editor upsells + server-side limit checks
+Editor UX + server-side limit checks
 ```
 
 Suggested tables (additive):
 
-- `auth` users (Supabase Auth) linked to `app_users.auth_user_id` for upgrade-from-anonymous.
-- `billing_customers` (stripe customer id ↔ user).
-- `subscriptions` (status, price, period).
-- `entitlements` (tier, max_floors, max_projects, feature flags snapshot).
+- Supabase Auth users linked to `app_users.auth_user_id`.
+- `billing_customers`, `subscriptions`, `entitlements` (tier, limits, feature snapshot).
+- Optional `entitlement_overrides` for admin/dev tier switching (§B).
 
 Rules:
 
-- Anonymous users stay Free via local + server defaults.
-- On login/checkout, merge anonymous projects into the account (token migration).
-- Webhooks are the source of truth; do not trust the browser for paid exports forever (watermark or server stamp if abused).
-- No Seat-heavy Teams until Studio demand is real — keeps ops cheap.
+- Free may stay anonymous (client token + local/cloud Free entitlements).
+- Paid checkout **requires** a real account; anonymous work is claimed/merged first.
+- Stripe webhooks are the source of truth for paid status.
+- `/upgrade` becomes a real pricing page + Checkout.
 
-`/upgrade` should become a real pricing page + Checkout, replacing the dead link in today’s upsell dialog.
+---
+
+## 4.3 Accounts: anonymous Free → paid account (feasibility)
+
+**Yes — feasible with Supabase**, and the recommended cheap path.
+
+Two supported patterns (either is fine; pick one in implementation):
+
+1. **Supabase anonymous Auth sessions** that later **link** email/OAuth / password on checkout, keeping the same Auth user id and thus the same `app_users` row and projects.  
+2. **Today’s client-token `app_users`**, then on checkout create a real Auth user, set `auth_user_id`, and **reassign / merge** projects from the anonymous token into that account inside one transaction.
+
+Both preserve “keep my projects when I pay”. Paid routes refuse entitlement upgrades unless `auth_user_id` (or equivalent) is present. Free remains optional-account and local-first.
+
+---
+
+## B. Admin / dev tier switcher
+
+**Requirement:** Alasdair must flip Free / Pro / Studio / Education in the UI to feel each tier, without a public client flag that real users can abuse.
+
+**Design:**
+
+| Layer | Behaviour |
+|---|---|
+| Real users | Effective tier = Stripe entitlement (or Free default). |
+| Admin / dev override | Server-stored override on the signed-in admin (or allow-listed) user: `entitlement_overrides.tier`, expiry optional, audit log. |
+| UI | Tier tabs/switcher visible only when `requireAdminUser()` (or a dedicated `TIER_PREVIEW_ADMINS` allow-list) succeeds — same spirit as today’s admin login, **not** `NEXT_PUBLIC_DEV_SUBSCRIPTION_MODE` baked into the public bundle as the only gate. |
+| API | Every gated action reads **effective tier** = override ?? subscription ?? Free. |
+| Safety | Overrides never appear in anonymous Free clients; production builds do not enable a world-readable env toggle as the sole control. |
+
+Carry the calm UX of `DevSubscriptionTierSelector`, but move authority to the server.
+
+---
+
+## E. Open PR #147 (`feature/wall-objects-foundation`)
+
+[#147](https://github.com/aloo-singh/spaceforge/pull/147) adds per-room `Wall` objects (`thicknessMm`, type, floor/ceiling heights, sides), migration, canvas stroke-in and inspector fields (v0.82.0 foundation). It is an ancestor of `feature/2.5d-export`.
+
+| Reuse? | What |
+|---|---|
+| **Ideas yes** | Per-wall thickness and height fields; exposing them in an inspector; thinking of walls as objects |
+| **Code/architecture no** | Walls nested under each room → duplicated party walls and stale geometry after move/resize |
+
+**Verdict:** **Do not merge #147 into the rebuild path.** After this planning PR merges, **close #147** with a pointer to these docs. Scavenge field names if useful; rewrite ownership as shared floor-level walls (§ geometry model).
 
 ---
 
@@ -146,104 +203,105 @@ Rules:
 
 ### Guiding sequence
 
-Kernel → draw → thickness correct → 2.5D → walk → harden → monetise → share.
+Kernel (any-angle-capable) → draw (ortho + 45°) → thickness correct → openings with sill/height → 2.5D (Free) → walk (Pro/Studio/Education) → harden → monetise → stairs/sectors depth → share.
 
-### Milestone 0 — Foundations (docs + harness)
+### Milestone 0 — Foundations
 
-- Lock geometry decisions (see §8).
-- New package layout: `geometry/` pure TypeScript (nodes, walls, rooms, solids, openings) with **tests** (today’s repo has no test script).
-- Document migration stance for v0.81 projects.
-- Keep shipping bugfixes on `main` only if needed; rebuild on a long-lived branch or new app folder without breaking spaceforge.app until cutover.
+- Geometry kernel + tests (litmus fixture).
+- Dual metric/imperial defaults table wired as data, not scattered magic numbers.
+- Classic freeze note in product copy when needed.
+- Preview deployment for the rebuild.
 
 ### Milestone 1 — Playable MVP (end-to-end)
 
-**Goal:** a newcomer draws a small home with real walls, sees a Redrow-like 2.5D view, and walks through it in the browser.
+**Goal:** draw a small home with real walls, see 2.5D, and (on a paid/test tier) walk through it.
 
 Must include:
 
-1. Draw closed orthogonal rooms (forgiving closure, snap, undo).
-2. Centre-line walls with **300 / 150** thickness, mitred corners, T-joins, no double walls.
-3. At least doors on walls (windows nice-to-have).
-4. Clear dimension readouts (metric).
-5. Top-down 2D editor in Pixi using derived solids.
-6. Toggle or export **2.5D extruded plan** from the same solids.
-7. **First-person walk-through** (WASD + mouse look), basic collision, neutral materials, openings as passages.
-8. Local project save/reload (IndexedDB fine).
-9. Brand chrome: wordmark, calm UI, one feedback affordance.
+1. Draw closed **orthogonal and 45°** rooms (forgiving closure, snap, undo).
+2. Centre-line walls with dual-default thickness, mitred corners, T-joins, no double walls; **clear** dimensions.
+3. Doors (and preferably windows) with **width + sill + height** cutting solids.
+4. Metric and imperial **display** from one mm store; region picks defaults.
+5. Pixi 2D on derived solids.
+6. **2.5D** from the same solids (available on Free).
+7. **WASD walk-through** gated to Pro, Studio and Education (test via admin tier override).
+8. Local project save/reload; optional anonymous Free cloud later in M1/M2.
+9. Brand chrome; JetBrains Mono for measurements; one feedback affordance.
 
-Explicitly **out** of M1: Stripe, sharing, gallery, CAD, full furniture set, multi-floor complexity, imperial polish, admin rebuild.
+Explicitly **out** of M1: Stripe checkout, sharing, gallery, CAD, full furniture, rich stair geometry, full sector height editing, Education verification, i18n.
 
-**Exit test:** the litmus fixture in GEOMETRY_MODEL §12 plus “father can draw a house without a manual”.
+**Exit test:** litmus fixture in GEOMETRY_MODEL §13 plus “father can draw a house without a manual”.
 
 ### Milestone 2 — Editor parity (trust)
 
-- Bring across the best v0.81 interactions: label move, fit, guides, inspector, room types/colours, history labels, mobile drawers.
-- Windows, more furniture basics, measurements polish.
-- Multi-floor with elevations; stairs that do **not** force cloned room shapes.
-- PNG/SVG/PDF from the new solids (parity with current export options).
-- Anonymous cloud sync restored on hardened Supabase schema + RLS.
+- Best v0.81 interactions carried across.
+- Multi-floor elevations; stairs that do **not** clone rooms (straight flights first).
+- PNG/SVG/PDF parity from new solids.
+- Supabase schema + RLS; anonymous Free sync; account link path ready for checkout.
 
 ### Milestone 3 — Delight and revenue
 
-- Stripe entitlements; pricing page; upgrade migration from anonymous.
-- Pro walk-through quality (lighting, eye height, touch controls).
-- Free 2.5D vs Pro interactive presentation split.
-- Expectation feedback + Early Explorer carried over.
-- Private share links; optional public gallery later.
+- Stripe; pricing page; paid = real account; anonymous merge on upgrade.
+- Admin tier override for QA.
+- Walk-through quality pass.
+- Feedback + Early Explorer.
+- Private share links.
 
-### Milestone 4 — Scale (Studio)
+### Milestone 4 — Scale (Studio) + DCK depth
 
-- White-label exports, brand profiles, batch export, DXF.
-- Collaboration only when the kernel is boringly stable.
+- White-label, brand profiles, batch, DXF.
+- Any-angle node editing; richer sectors (steps, dropped ceilings).
+- L / U / winder stairs; solid+cupboard / open-tread; Education verification when needed.
 
 ---
 
-## 6. Prioritised backlog (carry-over)
+## 6. Prioritised backlog
 
 ### P0 — Milestone 1
 
-- [ ] Pure wall-graph kernel + tests  
-- [ ] Draw → walls → rooms derivation  
-- [ ] Mitre / T-join solids  
-- [ ] Door openings cutting solids  
-- [ ] Pixi 2D renderer on solids  
-- [ ] 2.5D view from solids  
-- [ ] R3F walk-through + collision  
+- [ ] Pure wall-graph kernel + tests (any-angle capable)  
+- [ ] Draw ortho + 45° → walls → rooms/sectors  
+- [ ] Mitre / T-join solids; clear dimensions  
+- [ ] Openings with sill + height cutting solids  
+- [ ] Dual defaults table (metric / imperial)  
+- [ ] Pixi 2D + 2.5D (Free)  
+- [ ] R3F walk-through gated to Pro, Studio, Education  
+- [ ] Admin/dev server tier override  
 - [ ] Local persistence  
 
 ### P1 — shortly after M1
 
-- [ ] Windows; wall thickness overrides  
 - [ ] Export PNG/SVG/PDF parity  
 - [ ] Room types/colours; rename; delete  
-- [ ] Dimension convention UI (clear vs overall)  
-- [ ] Supabase schema + RLS + anonymous sync  
-- [ ] Multi-floor elevations + non-cloning stairs  
+- [ ] Supabase RLS + anonymous Free sync + account link  
+- [ ] Multi-floor elevations  
+- [ ] Straight stairs between dissimilar floors  
 
 ### P2 — product & monetisation
 
 - [ ] Stripe + entitlements + `/upgrade`  
-- [ ] Server-side floor/project/export gates  
+- [ ] Server-side gates for floors/projects/exports/walk-through  
 - [ ] Feedback prompt + Early Explorer  
 - [ ] Share links  
-- [ ] Imperial display polish  
+- [ ] Imperial snap / typed input polish  
 
-### P3 — parked (still valuable later)
+### P3 — later
 
-- [ ] Gallery / remix  
-- [ ] Underlay tracing  
-- [ ] CAD (DXF), IFC  
-- [ ] Agency white-label  
-- [ ] Arbitrary angles / curves  
-- [ ] Real-time collaboration  
+- [ ] Any-angle DCK node editing  
+- [ ] Sector height editing (steps, bulkheads)  
+- [ ] L / U / winder / open-tread / undercroft stairs  
+- [ ] Gallery / remix; CAD; white-label  
+- [ ] Locale / language i18n  
+- [ ] Education verification  
 
 ### Explicitly do not carry
 
 - Inferred thickness from polygon gaps  
-- Per-room duplicated wall arrays as truth  
-- Service-role-only tenancy as the forever model  
+- Per-room duplicated wall arrays as truth (including merging #147 as-is)  
+- Client-only public tier switcher as the real entitlement system  
+- Silent migration of classic projects  
 - Loud public gamification  
-- Gameplay requirements beyond walking the design  
+- Gameplay beyond walking the design  
 
 ---
 
@@ -251,45 +309,38 @@ Explicitly **out** of M1: Stripe, sharing, gallery, CAD, full furniture set, mul
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Dimension convention undecided | Migration and trust (“my room shrank”) | Decide before M1 coding; warn on import |
-| Scope greed (CAD + billing + 3D at once) | Same stall pattern as 2026 | Protect M1 vertical slice |
-| Monolithic canvas returns | Unmaintainable for AI + human | Enforce pure `geometry/` module |
-| 3D performance on mobile | Walk-through is the magic moment | Budget polys; progressive quality; desktop-first M1 |
-| Anonymous token loss | Angry “my houses vanished” | Early account upgrade prompts after first success |
-| Entitlements only in the client | Revenue leakage | Server checks for paid exports / floors |
-| Education tier abuse | Margin erosion | Verification before marketing Education |
-| Cutover regret | Users loved v0.81 feel | Parallel preview deploy; side-by-side interaction QA |
-| Over-faith in briefs | Docs named in chats are missing; flags ≠ features | Code-verified inventory in this folder |
+| Scope greed (CAD + billing + 3D + stairs at once) | 2026 stall pattern | Protect M1 vertical slice |
+| Orthogonal assumptions leak into the kernel | Blocks later DCK any-angle | Angle-generic mitres + tests off 45° |
+| Monolithic canvas returns | Unmaintainable | Enforce pure `geometry/` module |
+| 3D performance on mobile | Magic moment fails | Budget polys; desktop-first M1 |
+| Anonymous token loss on Free | Lost houses | Gentle account prompts after first success; paid requires account |
+| Entitlements only in the client | Revenue leakage + fake QA | Server effective-tier resolver + admin overrides |
+| Education discount leak | Margin | Verification later, before marketing Education hard |
+| Closing #147 without a note | Confusion | Close with link to this plan after merge |
 
 ---
 
-## 8. Decisions needed from Alasdair
+## 8. Decisions still useful from Alasdair (few)
 
-Please answer these; they change the kernel and the commercial shape.
+Most commercial and geometry choices are locked. Only these remain open:
 
-1. **Dimension default:** clear internal (recommended), centre-line, or external overall?  
-2. **Legacy projects:** attempt auto-migration of v0.81 polygons, or freeze old app as “classic” read-only and start fresh documents?  
-3. **MVP angles:** orthogonal only for M1, or keep 45° from day one?  
-4. **Free 2.5D:** static preview for everyone (recommended), or hold 2.5D for paid?  
-5. **Walk-through gating:** Pro+ only, or a one-time Free peek?  
-6. **Prices:** confirm £12 / £29 / £6 or revise before Stripe wiring.  
-7. **Accounts:** when must someone create a real login — before cloud sync, before share, or only at checkout?  
-8. **Cutover:** replace `main` in place on one domain, or `classic.spaceforge.app` + new app until parity?  
-9. **Education:** ship with Pro/Studio first, or invest in .ac.uk verification now?  
-10. **Brand fonts:** keep Inter + JetBrains Mono measurements, or revisit (Inter conflicts with the “avoid default AI stacks” taste rule on marketing pages only)?
+1. **Imperial thickness pair:** is **12 in external / 6 in internal** (≈305 / 152 mm) the right twin for 300 / 150 mm, or do you want exact 300 / 150 mm even in imperial projects?  
+2. **Paid account moment:** create the real account **at the start of checkout**, or allow browsing `/upgrade` while anonymous and require account only as the last Checkout step? (Recommendation: account before Stripe Checkout session creation.)  
+3. **Classic hosting:** keep v0.81 reachable at a read-only URL after cutover (e.g. `classic.spaceforge.app`), or leave it only in git history? (Recommendation: git history is enough given no other users; optional short-lived preview if you still want to click around.)
 
-If you do not want to decide everything up front: **say so and accept the recommendations** (clear dimensions, migrate with warning, orthogonal+45°, Free static 2.5D, Pro walk-through, draft prices, login at share/checkout, preview deploy, Education later, keep measurement mono).
+If you accept the recommendations in parentheses, no further reply is required on these three.
 
 ---
 
-## 9. Suggested working agreement for rebuild agents
+## 9. Working agreement for rebuild agents
 
 - One vertical concern per PR; changelog honesty.  
 - Geometry changes require tests on the litmus fixture.  
-- No new feature flag that pretends a view exists.  
+- No feature flag that pretends a view exists.  
 - Prefer extending shadcn/Vaul over one-off modal systems.  
-- Speak to the product in British English in user-facing copy.  
-- When stuck on junctions, fix the kernel — do not patch the renderer.
+- British English in user-facing copy.  
+- When stuck on junctions, fix the kernel — do not patch the renderer.  
+- Say **Pro, Studio and Education** for walk-through access — not “Pro+”.
 
 ---
 

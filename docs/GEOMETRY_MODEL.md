@@ -3,7 +3,7 @@
 **Audience:** Alasdair Page (product), with enough precision for a rebuild agent.  
 **Purpose:** One source of truth that can drive the 2D editor, presentable exports (PNG / SVG / PDF), Redrow-style 2.5D extruded plans, and a first-person 3D walk-through.
 
-British units of thinking: millimetres first. Imperial is a display/input option, not a second geometry.
+**Decisions locked (January 2027):** clear internal dimensions by default; freeze classic v0.81 (no migration); Milestone 1 supports right angles **and** 45°; the model must later allow **any angle** (DCK-style node editing); openings carry vertical size; stairs and sector heights are designed into the schema even if they ship after Milestone 1.
 
 ---
 
@@ -15,6 +15,7 @@ Three experiments, all still rooted in **room polygons as the authoring truth**:
 
 - Added room height and a fake extruded SVG/PDF view.
 - Walls were invented at export time from each room edge, with a fixed **200 mm** display thickness.
+- Room-height defaults in that experiment: **2,400 mm** metric / **2,438 mm** imperial (8′).
 - Looked promising as a picture; did not create editable physical walls.
 
 ### B. `paused/wall-thickness` (paused 9 July 2026, tip `745daeb`)
@@ -42,10 +43,10 @@ Why it failed product-wise:
 | Openings did not cut the band | Doors/windows stayed 2D decorations on the old edges |
 | Exports disagreed | Plan thickness ≠ extruded 200 mm path |
 
-### C. `feature/2.5d-export` / wall objects (v0.82.0, tip `b004ac0`)
+### C. `feature/2.5d-export` / wall objects / open PR [#147](https://github.com/aloo-singh/spaceforge/pull/147)
 
-- Introduced real `Wall` records **nested inside each room**, centred on that room’s edge.
-- Defaulted everything to external **300 mm**.
+- Introduced real `Wall` records **nested inside each room**, centred on that room’s edge (`feature/wall-objects-foundation`, still open as PR #147; continued on `feature/2.5d-export`).
+- Defaulted everything to external **300 mm**, with `floorHeightMm` / `ceilingHeightMm`.
 - Built an oblique 2.5D prism export in Pixi/SVG.
 
 Why it still stalled:
@@ -56,205 +57,305 @@ Why it still stalled:
 - Openings still did not cut prisms.
 - No three.js — only illustrative extrusion.
 
+**Verdict on PR #147:** do **not** merge it into the rebuild as architecture. Reuse only ideas (per-wall thickness and height fields, inspector surfacing). Recommend **closing #147** once this plan is merged. See [REBUILD_PLAN.md](./REBUILD_PLAN.md) §E.
+
 ### Root cause (one sentence)
 
-**Thickness was painted onto room outlines instead of being owned by shared wall objects.** Every view then had to reverse-engineer junctions. That is why a rebuild needs walls as the authored centre line, with rooms derived from enclosed loops.
+**Thickness was painted onto room outlines instead of being owned by shared wall objects.** Every view then had to reverse-engineer junctions. That is why a rebuild needs walls as the authored centre line, with rooms (and later sectors) derived from enclosed loops.
 
 ---
 
 ## 2. Design principles
 
-1. **Author walls; derive rooms.** People still *feel* like they are drawing rooms (DCK ease). Under the hood, the document stores walls and nodes.
+1. **Author walls and nodes; derive rooms (and sectors).** People still *feel* like they are drawing rooms (DCK ease). Under the hood, the document stores walls and nodes.
 2. **One physical wall = one record**, even when two rooms touch it.
-3. **Centre-line + thickness** is the canonical representation. Faces, mitres, extrusions and collision meshes are **computed**.
-4. **Openings live on walls**, never on “room edge index 3”.
-5. **Metric millimetres** in storage. Imperial is formatting and optional typed input.
+3. **Centre-line + thickness** is the canonical plan representation. Faces, mitres, extrusions and collision meshes are **computed**.
+4. **Openings live on walls**, never on “room edge index 3”. Each opening has **width**, **sill height** and **opening height** (or sill + head).
+5. **Store millimetres** (canonical). Metric and imperial are **display and default catalogues**, not two geometries.
 6. **Same derived mesh feeds every view.** No separate “export-only” wall fiction.
-7. **Prefer delightful constraints over CAD sprawl.** Orthogonal (+ optional 45°) first. Arbitrary angles later if ever.
-8. **Psychological clarity beats geometric purity in the UI.** Show clear internal dimensions by default; expose external/overall when useful. Never silently move the user’s rooms to satisfy an inference.
+7. **Angles are not boxed in.** Milestone 1 ships right angles + 45°. The kernel must accept **any plan angle** later for DCK-style node editing — no orthogonal-only data structures.
+8. **Clear internal dimensions by default** (locked). Overall / external readouts are secondary.
+9. **Psychological clarity beats geometric purity in the UI.** Never silently move the user’s rooms to satisfy an inference.
 
 ---
 
-## 3. Canonical document (proposed)
+## 3. Units and internationalisation
+
+### What v1 actually did (code + handover)
+
+| Area | Status on `main` |
+|---|---|
+| Project region `metric` \| `imperial` | Works (first-run + settings) |
+| Label formatting (m / ft·in, m² / sq ft) | Works in measurements |
+| Door / window **width** defaults by region | Works (`900` / `1200` mm vs `36"` / `48"`) |
+| `unitOrigin` provenance tags + Pro highlight | Partly built |
+| Furniture `unitSystem` / `sizePreset` | Partly built |
+| Snap grid / typed ft·in input / imperial-native increments | **Incomplete** — grid stays metric mm |
+| Ceiling / sill / head / wall thickness dual defaults | **Missing** on `main` (height dual defaults only appeared in the paused 2.5D experiment) |
+
+### Rebuild rule
+
+- **Canonical storage:** integer millimetres (and mm² for area).
+- **Display:** follows the user’s unit preference (project region, with a later path to account default).
+- **Defaults:** every product default has a **metric value and an imperial value**. Choosing a region picks which catalogue is used when creating new objects; stored numbers remain mm.
+- **Internationalisation (locale, language, number formats):** planned as a **future enhancement**. Do not build i18n frameworks in Milestone 1; keep copy in British English and avoid hard-coding assumptions that block locale later.
+
+### Defaults table (proposed)
+
+Values chosen from v1 code, the paused height experiment, and common UK/US practice. Imperial column is the **authoring default** when the project region is imperial (converted and stored as mm).
+
+| Default | Metric | Imperial (display intent) | Stored when imperial chosen |
+|---|---:|---|---:|
+| External wall thickness | 300 mm | 12 in | 305 mm |
+| Internal wall thickness | 150 mm | 6 in | 152 mm |
+| Storey / ceiling height | 2,400 mm | 8 ft 0 in | 2,438 mm |
+| Door width | 900 mm | 3 ft 0 in | 914 mm |
+| Door height | 2,100 mm | 6 ft 8 in | 2,032 mm |
+| Door sill | 0 mm | 0 | 0 mm |
+| Window width | 1,200 mm | 4 ft 0 in | 1,219 mm |
+| Window height | 1,200 mm | 4 ft 0 in | 1,219 mm |
+| Window sill | 900 mm | 3 ft 0 in | 914 mm |
+| Window head (derived) | sill + height | sill + height | — |
+| Stair width | 1,200 mm | 3 ft 0 in | 914 mm |
+| Stair tread going | 300 mm | 11 in | 279 mm |
+| Stair default run depth | 2,700 mm | 9 ft 0 in | 2,743 mm |
+| Opening minimum width | 300 mm | 1 ft 0 in | 305 mm |
+| Minor snap | 100 mm | 1 in | 25 mm |
+| Major snap / grid | 500 mm | 1 ft 0 in | 305 mm |
+
+Notes:
+
+- Exact inch→mm rounding should live in one conversion helper (v1 already uses `25.4`).
+- Thickness imperial 12 in / 6 in is the homeowner-friendly pair matching the locked 300 / 150 metric intent.
+- Window sill and height are **first-class**; non-default per-window values must be editable.
+
+---
+
+## 4. Canonical document (proposed)
 
 ```text
 ProjectDocument
-  region: "metric" | "imperial"     // display / defaults
-  units: "mm"                       // storage always mm
+  region: "metric" | "imperial"     // display + default catalogue
+  // storage always mm
   floors: Floor[]
   activeFloorId
 
 Floor
   id, name
   elevationMm                       // finished floor level, world Z
-  storeyHeightMm                    // default clear height to soffit/ceiling plane
-  nodes: Node[]                     // plan graph for this floor
+  defaultStoreyHeightMm             // from defaults table for region
+  nodes: Node[]
   walls: Wall[]
-  rooms: Room[]                     // derived cache + user labels (see below)
-  openings: Opening[]               // wall-hosted
-  assets: Asset[]                   // furniture; roomId optional once placed
+  sectors: Sector[]                 // height volumes; see §6
+  rooms: Room[]                     // labelled faces (often 1:1 with a sector at MVP)
+  openings: Opening[]
+  stairs: Stair[]                   // first-class; see §7
+  assets: Asset[]                   // furniture (non-stair)
   rulers: Ruler[]
 
 Node
   id
-  xMm, yMm                          // centre-line junction position
+  xMm, yMm                          // plan junction; any angle allowed
 
 Wall
   id
   floorId
-  startNodeId, endNodeId            // centre-line segment
-  thicknessMm                       // default 300 external / 150 internal
-  align: "centre" | "left" | "right"  // rarely needed; default centre
-  heightMode: "storey" | "custom"
-  floorOffsetMm, ceilingOffsetMm    // for bulkheads later; MVP uses storey
+  startNodeId, endNodeId
+  thicknessMm
+  align: "centre" | "left" | "right"
   kind: "external" | "internal" | "custom"
-  // kind may be authored override; otherwise derived from adjacency
+  // Optional per-wall height overrides; otherwise sector/storey heights win
+  floorHeightMm?
+  ceilingHeightMm?
 
 Opening
   id
   wallId
   type: "door" | "window" | "opening"
-  centreOffsetMm                    // along wall centre line from start node
+  centreOffsetMm
   widthMm
-  sillMm, headMm                    // windows; doors use 0 → doorHeightMm
+  sillMm                            // vertical position above finished floor
+  heightMm                          // clear opening height (preferred)
+  // headMm may be derived = sillMm + heightMm
   swing?: { side: "A" | "B"; hinge: "start" | "end" }
+
+Sector
+  id
+  floorId
+  loopWallIds: string[]             // closed boundary on this floor’s wall graph
+  floorOffsetMm                     // raised / dropped floor relative to Floor.elevationMm
+  ceilingOffsetMm                   // dropped ceiling / bulkhead relative to default storey
+  // Absolute finished floor Z = Floor.elevationMm + floorOffsetMm
+  // Absolute ceiling Z = finished floor Z + (defaultStoreyHeightMm + ceilingOffsetMm - floorOffsetMm)
+  // …exact formula fixed in implementation tests
 
 Room
   id
   floorId
+  sectorId                          // MVP: one room ↔ one sector
   name, roomType?, roomColor?
-  loopWallIds: string[]             // ordered boundary; derived from graph
-  // polygonFaces cached for render: inner loop, optional outer gross loop
-  areaClearMm2                      // usable area inside finishes
-  areaGrossMm2?                     // optional; to centre or outside face — product choice
+  areaClearMm2
 ```
 
-### Defaults (confirmed from prior decision + paused branch)
+### Locked product defaults (metric column of the table)
 
-| Role | Thickness |
+| Role | Metric default |
 |---|---|
 | External wall | **300 mm** |
 | Internal wall | **150 mm** |
-| Default storey height | **2,400 mm** metric (imperial display can show ~8′) |
-| Default door width | 900 mm |
-| Default window width | 1,200 mm |
-
-Grid: keep 100 mm / 500 mm behaviour from `main`; 50 mm was an experiment on the thickness branch — decide in rebuild MVP (recommendation: **100 mm** major feel, optional fine 50 mm later).
+| Storey height | **2,400 mm** |
+| Dimension convention | **Clear internal** |
 
 ---
 
-## 4. How drawing still feels like “rooms”
+## 5. Angles and DCK-style node editing
 
-Users should not have to think in nodes and graphs.
-
-**MVP draw loop (recommended):**
-
-1. Person draws a closed orthogonal (or 45°) outline — same forgiving closure as today.
-2. On commit, the system creates **centre-line walls** inset/outset according to the dimension convention (decision below), with external thickness 300 mm.
-3. When a new loop shares a stretch with an existing wall within snap tolerance, **merge onto that wall** (or split the existing wall at T-nodes) instead of creating a double wall.
-4. Room label + type picker fires as today.
-5. Editing a “room edge” actually moves/splits the underlying wall; adjacent rooms update because they reference the same wall ids.
-
-This preserves DCK / Mural ease while fixing the physics.
+- **Milestone 1 tools** constrain drawing to orthogonal and 45° (same delight as today).
+- **Kernel** stores free `Node` positions and wall segments between them — **no** “edges must be axis-aligned” invariant in the data model.
+- **Later:** DCK-style editing — drag nodes, split walls, place vertices at arbitrary angles — without a schema migration.
+- Mitre math at nodes must be angle-generic from day one (sort by heading; intersect offset faces; bevel fallback). Do not special-case only 90°/45° in the solid builder.
 
 ---
 
-## 5. Junctions, mitres and T-joins
+## 6. Vertical model (DCK sectors / heights)
 
-Computed from the wall graph — not painted:
+DCK treated the map as **nodes + linedefs + sectors**, where doors and windows were often expressed by changing floor/ceiling heights of neighbouring sectors rather than “cut a hole” as a separate idea. [s]paceforge should take the useful part of that mental model without forcing Doom-editor UX on homeowners.
+
+### Recommendation (hybrid)
+
+| Concept | Role |
+|---|---|
+| **Walls + nodes** | Plan topology and thickness (required) |
+| **Openings** | Explicit wall-hosted holes with width, sill, height (required for M1 doors/windows) |
+| **Sectors** | Closed faces with **floor and ceiling offsets** for level changes, steps, raised areas, dropped ceilings (schema from early on; rich editing can follow M1) |
+| **Rooms** | Human labels / types / colours attached to a sector (or 1:1 at MVP) |
+
+**Why not sectors alone?** Homeowners expect a door object with swing and hinge. Keep openings explicit; use sector heights for steps, split-levels, galleries and bulkheads.
+
+**Minimum vertical opening model (locked for design):**
+
+- Every opening stores `sillMm` + `heightMm` (head derived).
+- Doors default sill `0`, height from the defaults table.
+- Windows default sill + height from the defaults table; **per-window overrides** are normal, not exotic.
+
+**Level changes (post-M1, schema-ready):**
+
+- Same-floor steps: sector `floorOffsetMm` differences along a shared wall or step edge.
+- Dropped ceilings / bulkheads: sector `ceilingOffsetMm`.
+- Multi-storey: separate `Floor` records with `elevationMm`; stairs connect them (§7).
+
+Milestone 1 may keep one sector height per room (= storey default) while still cutting door/window voids with real sill/height.
+
+---
+
+## 7. Stairs (model now, ship after M1 is fine)
+
+Stairs are **first-class**, not only a rectangular furniture stamp. v1’s linked stair assets (1,200 × 2,700 mm, 300 mm treads, cloned destination rooms) are a useful 2D sketch, not a 3D vertical connector.
+
+### Proposed `Stair` record
+
+```text
+Stair
+  id, name
+  shape: "straight" | "L" | "U" | "winder"
+  construction: "solid" | "open_tread"
+  undercroft: "none" | "void" | "cupboard"   // meaningful when solid
+  widthMm
+  treadGoingMm
+  riserMm?                                  // optional; else derived from rise / count
+  // Plan footprint: ordered run centre-line or polygon runs on the lower floor
+  runs: StairRun[]                          // straight segments; L/U/winder composed from runs
+  lowerFloorId, upperFloorId
+  lowerSectorId?, upperSectorId?            // landing sectors when present
+  connectionId                              // pairs/links for selection + sync
+```
+
+### How each view uses it
+
+| View | Behaviour |
+|---|---|
+| **2D plan** | Footprint of each run; tread lines; UP/DOWN arrow; optional cupboard/void hatch for solid undercroft; show break line if conventional |
+| **2.5D** | Extrude risers/treads along the run; solid mass or open treads; undercroft as darker void or cupboard block |
+| **3D walk-through** | Walkable tread collision; rail optional later; solid stairs block undercroft unless `void`/`cupboard` opens; open-tread shows gaps; connect lower↔upper floor elevations so the player can climb |
+
+### Connections between floors
+
+- Creating stairs should **not** clone the source room polygon onto the destination floor (v1 limitation — rejected as the intended model).
+- Destination: empty floor, or snap into an existing compatible landing sector.
+- Deleting one end warns and can remove the pair.
+- Voids: optional ceiling/floor hole in sectors where the flight passes.
+
+Straight flights are enough for the first stairs milestone; L, U, winders, solid+cupboard and open-tread reuse the same record.
+
+---
+
+## 8. How drawing still feels like “rooms”
+
+Users should not have to think in nodes and graphs on day one.
+
+**Milestone 1 draw loop:**
+
+1. Person draws a closed orthogonal or 45° outline — same forgiving closure as today.
+2. On commit, the system creates **centre-line walls** so that **clear internal** dimensions match what was drawn, using thickness from the active region’s defaults.
+3. When a new loop shares a stretch with an existing wall within snap tolerance, **merge onto that wall** (or split at T-nodes) instead of creating a double wall.
+4. Create a sector + room label; type picker as today.
+5. Editing a “room edge” moves/splits the underlying wall; neighbours update via shared wall ids.
+
+---
+
+## 9. Junctions, mitres and T-joins
+
+Computed from the wall graph — angle-generic:
 
 1. At each **node**, collect incident walls and sort by angle.
 2. Offset each wall’s left/right face by half-thickness (adjusted for `align`).
-3. Intersect neighbouring face lines to form **mitred outer/inner corners**.
-4. If the mitre would spike beyond a limit (e.g. 2 × thickness), fall back to a **bevel**.
-5. **T-join:** split the continuous host wall into two colinear walls sharing the junction node (or keep one wall with a recorded junction parameter — split is simpler for openings and undo).
-6. **Partial shared spans** become explicit wall segments after split — never a single flag on a long edge.
+3. Intersect neighbouring face lines to form **mitred** corners.
+4. If the mitre spikes beyond a limit (e.g. 2 × thickness), fall back to a **bevel**.
+5. **T-join:** split the host wall at the junction node (simplest for openings and undo).
+6. **Partial shared spans** become explicit segments after split.
 
-Worth keeping conceptually from the paused branch: mitre-by-offset-intersection, overlap interval tests for migration of old projects, and point-in-polygon outward tests. **Do not** keep the silent spacing solver that shoved rooms apart.
-
----
-
-## 6. Rooms as derived faces
-
-- A **room** is a bounded face in the planar wall graph (closed loop of wall ids).
-- Name, type, colour and furniture membership are user data on that face.
-- If the user deletes a wall and the face splits/merges, run explicit, undoable topology updates with calm copy (“This joins Kitchen and Dining”).
-- Open-plan “Areas” later can be non-wall-bound polygons; MVP can skip them.
+Worth keeping conceptually from the paused branch: mitre-by-offset-intersection, overlap interval tests for tooling, point-in-polygon outward tests. **Do not** keep the silent spacing solver that shoved rooms apart.
 
 ---
 
-## 7. One mesh, four products
+## 10. One mesh, four products
 
-Pure functions (no Pixi, no React) should take `Floor` →:
+Pure functions (no Pixi, no React) take `Floor` → solids:
 
 | Consumer | Needs |
 |---|---|
-| **2D editor** | Face fills, wall solid polygons, opening cuts, handles on centre or face, hit targets |
-| **PNG / SVG / PDF** | Same plan geometry + annotations; print scale honesty |
-| **2.5D extruded plan** | Wall solid footprints extruded to height, opening voids, soft shading, fixed Redrow-like camera |
-| **3D walk-through** | Same solids as triangle meshes, collision from wall faces + opening portals, floor/ceiling planes |
-
-Caching: recompute on document revision. Tests should assert identical wall polygons across SVG and 3D footprint within epsilon.
+| **2D editor** | Face fills, wall polygons, opening cuts, handles, hit targets |
+| **PNG / SVG / PDF** | Same plan geometry + annotations |
+| **2.5D extruded plan** | Footprints extruded to sector heights; opening voids; Redrow-like camera (**included on Free**, adjustable later) |
+| **3D walk-through** | Same solids as meshes; collision; opening portals (**Pro, Studio, Education**) |
 
 ---
 
-## 8. Dimension convention (must decide)
+## 11. Legacy projects
 
-When someone draws a bedroom “4,000 mm wide”, which distance did they mean?
-
-| Convention | Meaning | Migration consequence |
-|---|---|---|
-| **A. Clear (internal face)** — recommended default | 4,000 mm is usable room width | Centre lines sit half-thickness outside the clear polygon |
-| **B. Centre-line** | 4,000 mm between wall centres | Clear width shrinks by half-thickness each side |
-| **C. External overall** | 4,000 mm outside face to outside face | Common for whole-house footprints; awkward for internal rooms |
-
-**Recommendation:** Author and display **clear dimensions by default** (homeowner mental model). Show overall external as a secondary readout for the building envelope. When importing legacy v0.81 polygons, treat `points` as **clear inner loops**, then build centre-lines outward — and warn that flush adjacent rooms will gain a real 150 mm wall between them (positions must shift or overlap must be resolved with a one-time migration chooser).
+**Locked:** freeze classic (v0.81) projects as **read-only**. **No migration** into the new wall graph. There are no real users besides Alasdair, so migration risk is minimal — prefer a clean break over a compatibility layer.
 
 ---
 
-## 9. Floors and stairs (MVP vs next)
-
-**MVP:** single floor is enough for the playable vertical slice, but the schema should include `elevationMm` / `storeyHeightMm` from day one so 3D is not a rewrite.
-
-**Next:**
-
-- Multi-floor wall graphs (separate per floor; optional align guides).
-- Stairs as assets that punch a void and link elevations; destination floor need **not** clone the source room shape (fix the current limitation).
-
----
-
-## 10. Metric first, imperial optional
-
-- Store integers (or fixed precision) in **mm**.
-- Snap, thickness defaults and area in metric.
-- Imperial: format labels (ft/in), optional typed entry parsing, region-aware furniture presets — as `main` already began.
-- Never fork the geometry into a second unit system.
-
----
-
-## 11. What this design avoids (mapping to past failures)
+## 12. What this design avoids
 
 | Past failure | How this avoids it |
 |---|---|
-| Double walls between rooms | One wall id; two rooms reference it |
-| Inference from 150 mm gaps | Adjacency is topology, not a spacing guess |
-| Stale wall copies after resize | Walls are edited; room loops re-derived |
-| Partial-share misclassification | Split into real segments at junctions |
-| Junction patch pile | One angular mitre algorithm at nodes |
+| Double walls between rooms | One wall id; rooms/sectors reference it |
+| Inference from 150 mm gaps | Adjacency is topology |
+| Stale wall copies after resize | Walls are edited; faces re-derived |
+| Orthogonal-only trap | Free node positions; tools constrain, schema does not |
+| Openings without vertical size | `sillMm` + `heightMm` required |
+| Stairs as flat stamps only | First-class `Stair` with floor links |
 | Export-only thickness | Shared solid builder |
-| Openings as room-edge indexes | `wallId + offset` survives splits with remapping rules |
-| Silent room shoving | Snaps suggest; commits are explicit |
 
 ---
 
-## 12. Acceptance sketch (rebuild litmus test)
-
-Before building lots of UI, encode this fixture in tests:
+## 13. Acceptance sketch (rebuild litmus test)
 
 1. Two rooms sharing only **half** a wall (T-junction).
-2. A door on the shared span.
-3. One 45° return (if 45° remains in MVP) or a clean L-shape if orthogonal-only.
+2. A door on the shared span with real sill/height cutting the solid.
+3. A **45°** return (Milestone 1).
 4. Move the junction; undo; reload.
-5. Assert: plan solids, SVG path, 2.5D footprint and 3D collision footprint agree; only one wall thickness appears in the shared span; clear width readouts match the chosen convention.
-
-If that fixture is green, the product can grow. If it is not, more chrome will not help — that is the lesson from July 2026.
+5. Assert plan solids, SVG, 2.5D footprint and 3D collision agree; one thickness in the shared span; **clear** widths match what was drawn.
+6. (Soon after) a node dragged off 45° still mitres — proves the kernel is not boxed into ortho/45.
